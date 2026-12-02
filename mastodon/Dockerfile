@@ -1,5 +1,5 @@
-FROM harbor.andreybondarenko.com/github/mastodon/mastodon:v4.7.6
-# mastodon-image-tag: v4.7.6
+FROM harbor.andreybondarenko.com/github/mastodon/mastodon:v5.0.0
+# mastodon-image-tag: v5.0.0
 USER root
 
 RUN sed -i \
