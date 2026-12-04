@@ -1,4 +1,4 @@
-FROM docker.io/library/alpine:3.24.4 AS download
+FROM docker.io/library/alpine:3.25.0 AS download
 
 ARG TARGETARCH
 ARG OONIPROBE_VERSION=3.30.0
