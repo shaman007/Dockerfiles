@@ -1,4 +1,4 @@
-FROM harbor.andreybondarenko.com/github/mastodon/mastodon:v5.0.0
+FROM harbor.andreybondarenko.com/github/mastodon/mastodon:v5.0.1
 # mastodon-image-tag: v5.0.0
 USER root
 
