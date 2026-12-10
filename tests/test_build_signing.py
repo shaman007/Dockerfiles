@@ -101,4 +101,52 @@ exit 10
         self.assertEqual(self.exercise('invalid'), (10, 1))
 
 
+class RegistrySigningTests(unittest.TestCase):
+    def exercise(self, mode):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            counter = root / 'attempts'
+            arguments = root / 'arguments'
+            cosign = root / 'cosign'
+            cosign.write_text('''#!/bin/bash
+printf '%s\\n' "$@" >> "$ARGUMENTS"
+count=0
+[[ ! -f "$COUNTER" ]] || read -r count < "$COUNTER"
+count=$((count + 1))
+echo "$count" > "$COUNTER"
+if [[ "$MODE" == success || ( "$MODE" == transient && "$count" == 2 ) ]]; then exit 0; fi
+if [[ "$MODE" == invalid ]]; then
+  echo 'permission denied' >&2
+else
+  echo 'failed to fetch conflicting entry: context deadline exceeded' >&2
+fi
+exit 10
+''')
+            cosign.chmod(0o755)
+            sleep = root / 'sleep'
+            sleep.write_text('#!/bin/bash\nexit 0\n')
+            sleep.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                       COUNTER=str(counter), ARGUMENTS=str(arguments), MODE=mode)
+            image = 'example.test/image@sha256:' + 'a' * 64
+            result = subprocess.run(
+                ['bash', str(ROOT / 'tools/supply-chain/sign-image.sh'), '--yes', image],
+                env=env, capture_output=True, text=True)
+            attempts = int(counter.read_text())
+            self.assertEqual(arguments.read_text().splitlines(), ['sign', '--yes', image] * attempts)
+            return result.returncode, attempts
+
+    def test_success_without_retry(self):
+        self.assertEqual(self.exercise('success'), (0, 1))
+
+    def test_rekor_timeout_recovers(self):
+        self.assertEqual(self.exercise('transient'), (0, 2))
+
+    def test_persistent_timeout_remains_fatal(self):
+        self.assertEqual(self.exercise('timeout'), (10, 3))
+
+    def test_permission_failure_is_not_retried(self):
+        self.assertEqual(self.exercise('invalid'), (10, 1))
+
+
 if __name__=='__main__':unittest.main()
